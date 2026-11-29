@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+- Add `AzureBlob::Account` to list the containers of a storage account (#70)
+
 ## [0.10.0] 2026-11-22
 
 - Add persistent connections: HTTP connections are kept open between requests when the `net-http-persistent` gem is loaded (#53)

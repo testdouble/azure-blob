@@ -140,6 +140,25 @@ client.delete_blob(path)
 
 For the full list of methods: https://www.rubydoc.info/gems/azure-blob/AzureBlob/Client
 
+### Listing containers
+
+Instantiate an account to list the containers of your storage account. It takes the same options as the client, without the container name:
+
+```ruby
+account = AzureBlob::Account.new(
+      account_name: @account_name,
+      access_key: @access_key,
+    )
+
+# List the containers
+account.list_containers.to_a #=> ["photos", "videos"]
+
+# Get a client for one of them
+client = account.container("photos")
+```
+
+With managed identities, the identity needs a role on the storage account to list the containers. A role on a single container is not enough.
+
 ## options
 
 ### Lazy loading
