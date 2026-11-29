@@ -6,8 +6,7 @@ require_relative "blob"
 require_relative "container"
 require_relative "tags"
 require_relative "http"
-require_relative "shared_key_signer"
-require_relative "entra_id_signer"
+require_relative "account"
 require "time"
 require "base64"
 require "stringio"
@@ -16,17 +15,10 @@ module AzureBlob
   # AzureBlob Client class. You interact with the Azure Blob api
   # through an instance of this class.
   class Client
-    def initialize(account_name:, access_key: nil, principal_id: nil, container:, host: nil, **options)
-      @account_name = account_name
+    # Takes the name of the container and the same options as AzureBlob::Account.new.
+    def initialize(container:, account: nil, **options)
       @container = container
-      @host = host
-      @cloud_regions = options[:cloud_regions]&.to_sym || :global
-      @access_key = access_key
-      @principal_id = principal_id
-      @use_managed_identities = options[:use_managed_identities]
-      @delegation_key_expiration = options[:delegation_key_expiration]
-      @connection_pool = build_connection_pool(options[:connection_pool], persistent_connections: options[:persistent_connections])
-      signer unless options[:lazy]
+      @account = account.is_a?(Account) ? account : Account.new(**options)
     end
 
     # Create a blob of type block. Will automatically split the the blob in multiple block and send the blob in pieces (blocks) if the blob is too big.
@@ -275,12 +267,7 @@ module AzureBlob
     #
     # Example: +generate_uri("#{container}/#{key}")+
     def generate_uri(path)
-      # https://github.com/Azure/azure-storage-ruby/blob/master/common/lib/azure/storage/common/service/storage_service.rb#L191-L201
-      encoded_path = CGI.escape(path.encode("UTF-8"))
-      encoded_path = encoded_path.gsub(/%2F/, "/")
-      encoded_path = encoded_path.gsub(/%5C/, "/")
-      encoded_path = encoded_path.gsub(/\+/, "%20")
-      URI.parse(File.join(host, encoded_path))
+      account.generate_uri(path)
     end
 
     # Returns an SAS signed URI
@@ -506,48 +493,14 @@ module AzureBlob
       end
     end
 
-    def host
-      @host ||= "https://#{account_name}.blob.#{CLOUD_REGIONS_SUFFIX[cloud_regions]}"
-    end
-
-    # Uses connection_pool when it is set: an object, a class or the name of a class.
-    # Otherwise uses persistent connections when net-http-persistent is available.
-    # Falls back to one connection per request when it is not, or when persistent_connections is false.
-    def build_connection_pool(connection_pool, persistent_connections:)
-      connection_pool = Object.const_get(connection_pool) if connection_pool.is_a?(String)
-      connection_pool = connection_pool.new if connection_pool.is_a?(Class)
-      connection_pool || persistent_connection_pool(persistent_connections)
-    end
-
-    # net-http-persistent is available when the application has loaded it.
-    # persistent_connections: true loads it, and raises when the gem is missing.
-    def persistent_connection_pool(persistent_connections)
-      return if persistent_connections == false
-
-      require "net/http/persistent" if persistent_connections
-      Net::HTTP::Persistent.new(name: "azure-blob", proxy: :ENV) if defined?(Net::HTTP::Persistent)
-    rescue LoadError
-      raise AzureBlob::Error, "`persistent_connections` requires the net-http-persistent gem. Add `gem \"net-http-persistent\"` to your Gemfile."
-    end
-
     def signer
-      @signer ||=
-        begin
-          no_access_key = access_key.nil? || access_key&.empty?
-          using_managed_identities = no_access_key && !principal_id.nil? || use_managed_identities
-
-          if !using_managed_identities && no_access_key
-            raise AzureBlob::Error.new(
-              "`access_key` cannot be empty. To use managed identities instead, pass a `principal_id` or set `use_managed_identities` to true."
-            )
-          end
-
-          using_managed_identities ?
-            AzureBlob::EntraIdSigner.new(account_name:, host:, principal_id:, delegation_key_expiration:) :
-            AzureBlob::SharedKeySigner.new(account_name:, access_key:, host:)
-        end
+      account.signer
     end
 
-    attr_reader :account_name, :container, :http, :connection_pool, :cloud_regions, :access_key, :principal_id, :use_managed_identities, :delegation_key_expiration
+    def connection_pool
+      account.connection_pool
+    end
+
+    attr_reader :account, :container
   end
 end
