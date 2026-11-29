@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
+require_relative "container_list"
 require_relative "http"
 require_relative "shared_key_signer"
 require_relative "entra_id_signer"
 
 module AzureBlob
-  # AzureBlob Account class. Holds the credentials and the connections of a storage account.
+  # AzureBlob Account class. Lists the containers of a storage account
+  # and gives a Client for each of them.
   class Account
     def initialize(account_name:, access_key: nil, principal_id: nil, host: nil, **options)
       @account_name = account_name
@@ -17,6 +19,41 @@ module AzureBlob
       @delegation_key_expiration = options[:delegation_key_expiration]
       @connection_pool = build_connection_pool(options[:connection_pool], persistent_connections: options[:persistent_connections])
       signer unless options[:lazy]
+    end
+
+    # Returns a ContainerList containing the names of the containers in the account
+    #
+    # Calls to {List Containers}[https://learn.microsoft.com/en-us/rest/api/storageservices/list-containers2]
+    #
+    # Options:
+    # [+:prefix+]
+    #   Prefix of the containers to be listed. Defaults to listing every container in the account.
+    # [+:max_results+]
+    #   Maximum number of results to return per page.
+    def list_containers(options = {})
+      uri = generate_uri("")
+      query = {
+        comp: "list",
+        prefix: options[:prefix],
+      }
+      query[:maxresults] = options[:max_results] if options[:max_results]
+      query[:timeout] = options[:timeout] if options[:timeout]
+
+      fetcher = ->(marker) do
+        query[:marker] = marker
+        query.reject! { |key, value| value.to_s.empty? }
+        uri.query = URI.encode_www_form(**query)
+        Http.new(uri, signer:, connection_pool:).get
+      end
+
+      ContainerList.new(fetcher)
+    end
+
+    # Returns a Client for the container. Takes the name of the container.
+    #
+    # The client uses the credentials and the connections of the account.
+    def container(name)
+      Client.new(account: self, container: name)
     end
 
     # Return a URI object to a resource in the account. Takes a path.

@@ -15,9 +15,10 @@ module AzureBlob
   # AzureBlob Client class. You interact with the Azure Blob api
   # through an instance of this class.
   class Client
-    def initialize(account_name:, access_key: nil, principal_id: nil, container:, host: nil, **options)
+    # Takes the name of the container and the same options as AzureBlob::Account.new.
+    def initialize(container:, account: nil, **options)
       @container = container
-      @account = Account.new(account_name:, access_key:, principal_id:, host:, **options)
+      @account = account || Account.new(**options)
     end
 
     # Create a blob of type block. Will automatically split the the blob in multiple block and send the blob in pieces (blocks) if the blob is too big.
