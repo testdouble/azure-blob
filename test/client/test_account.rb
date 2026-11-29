@@ -61,6 +61,21 @@ class TestAccount < TestCase
     assert_match_content @new_containers, containers
   end
 
+  def test_client_ignores_an_account_option_that_is_not_an_account
+    client = AzureBlob::Client.new(
+      account_name: @account_name,
+      access_key: @access_key,
+      container: @container,
+      principal_id: ENV["AZURE_PRINCIPAL_ID"],
+      use_managed_identities: ENV["USE_MANAGED_IDENTITIES"] == "true",
+      host: ENV["STORAGE_BLOB_HOST"],
+      persistent_connections: ENV["PERSISTENT_CONNECTIONS"] == "true",
+      account: "account",
+    )
+
+    assert client.get_container_properties.present?
+  end
+
   def test_container
     client = account.container(@container)
     key = "test-account-#{SecureRandom.uuid}"

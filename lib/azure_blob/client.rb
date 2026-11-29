@@ -18,7 +18,7 @@ module AzureBlob
     # Takes the name of the container and the same options as AzureBlob::Account.new.
     def initialize(container:, account: nil, **options)
       @container = container
-      @account = account || Account.new(**options)
+      @account = account.is_a?(Account) ? account : Account.new(**options)
     end
 
     # Create a blob of type block. Will automatically split the the blob in multiple block and send the blob in pieces (blocks) if the blob is too big.
