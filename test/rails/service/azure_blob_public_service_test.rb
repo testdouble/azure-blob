@@ -15,7 +15,7 @@ class ActiveStorage::Service::AzureBlobPublicServiceTest < ActiveSupport::TestCa
   test "public URL generation" do
     skip if ENV["TESTING_AZURITE"]
     url = @service.url(@key, filename: ActiveStorage::Filename.new("avatar.png"))
-    host = @config[:host] || "https://#{@config[:storage_account_name]}.blob.core.windows.net"
+    host = @config[:storage_blob_host].presence || "https://#{@config[:storage_account_name]}.blob.core.windows.net"
 
     assert url.start_with?("#{host}/#{@config[:container]}/#{@key}")
 

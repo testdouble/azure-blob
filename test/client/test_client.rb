@@ -468,6 +468,7 @@ class TestClient < TestCase
       container: "missingcontainer",
       principal_id: @principal_id,
       use_managed_identities: @use_managed_identities,
+      host: @host,
       persistent_connections: @persistent_connections,
     )
     container = client.get_container_properties
@@ -484,6 +485,7 @@ class TestClient < TestCase
       container: "missingcontainer",
       principal_id: @principal_id,
       use_managed_identities: @use_managed_identities,
+      host: @host,
       persistent_connections: @persistent_connections,
     )
 
