@@ -7,6 +7,7 @@ require_relative "test/support/app_service_vpn"
 require_relative "test/support/azure_vm_vpn"
 require_relative "test/support/aks_vpn"
 require_relative "test/support/azurite"
+require_relative "test/support/fake_azure_blob"
 
 Minitest::TestTask.create(:test_rails) do
   self.test_globs = [ "test/rails/**/test_*.rb",
@@ -16,6 +17,10 @@ end
 Minitest::TestTask.create(:test_client) do
   self.test_globs = [ "test/client/**/test_*.rb",
                      "test/client/**/*_test.rb", ]
+end
+
+Minitest::TestTask.create(:test_fake_faults) do
+  self.test_globs = [ "test/fake/**/test_*.rb" ]
 end
 
 task default: %i[test]
@@ -80,6 +85,47 @@ task :test_azurite do |t|
   Rake::Task["test_rails"].execute
 ensure
   azurite.kill
+end
+
+# Runs the client and Rails tests against the fake Azure Blob service with a Shared Key, then the fault tests.
+# Needs no Azure account.
+task :test_fake do |t|
+  fake = start_fake_azure_blob
+  ENV["AZURE_ACCESS_KEY"] = fake.access_key
+
+  Rake::Task["test_client"].execute
+  Rake::Task["test_rails"].execute
+  Rake::Task["test_fake_faults"].execute
+ensure
+  fake&.stop
+end
+
+# Runs the client and Rails tests against the fake Azure Blob service with Entra ID.
+# The fake hands out the tokens, like the managed identity endpoint of an App Service.
+task :test_fake_entra do |t|
+  fake = start_fake_azure_blob
+  ENV["AZURE_ACCESS_KEY"] = nil
+  ENV["AZURE_PRINCIPAL_ID"] = FakeAzureBlob::Identity::DEFAULT_PRINCIPAL_ID
+  ENV["IDENTITY_ENDPOINT"] = fake.identity_endpoint
+  ENV["IDENTITY_HEADER"] = fake.identity.header
+
+  Rake::Task["test_client"].execute
+  Rake::Task["test_rails"].execute
+ensure
+  fake&.stop
+end
+
+# Starts the fake Azure Blob service with the test containers and points the tests at it.
+def start_fake_azure_blob
+  private_container = ENV["AZURE_PRIVATE_CONTAINER"].to_s.empty? ? "private" : ENV["AZURE_PRIVATE_CONTAINER"]
+  public_container = ENV["AZURE_PUBLIC_CONTAINER"].to_s.empty? ? "public" : ENV["AZURE_PUBLIC_CONTAINER"]
+  fake = FakeAzureBlob.start(containers: { private_container => nil, public_container => "blob" })
+
+  ENV["AZURE_ACCOUNT_NAME"] = fake.account_name
+  ENV["STORAGE_BLOB_HOST"] = fake.url
+  ENV["AZURE_PRIVATE_CONTAINER"] = private_container
+  ENV["AZURE_PUBLIC_CONTAINER"] = public_container
+  fake
 end
 
 task :test_entra_id do |t|

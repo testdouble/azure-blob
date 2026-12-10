@@ -1,0 +1,40 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Starts the fake Azure Blob service in its own process, on Azurite's port:
+#
+#   bin/fake-azure-blob --container private --public-container public
+#
+# Point the client or Active Storage at the blob URL it prints, with Azurite's account and key.
+# Add faults while it runs with the control requests described in test/support/fake_azure_blob/README.md.
+
+require "optparse"
+require_relative "../test/support/fake_azure_blob"
+
+options = { host: "127.0.0.1", port: 10000, containers: {} }
+OptionParser.new do |parser|
+  parser.banner = "Usage: bin/fake-azure-blob [options]"
+  parser.on("--port PORT", Integer, "Port to listen on. Defaults to 10000, like Azurite.") { |port| options[:port] = port }
+  parser.on("--host HOST", "Address to listen on. Defaults to 127.0.0.1.") { |host| options[:host] = host }
+  parser.on("--container NAME", "Creates a private container. Repeat it for more.") { |name| options[:containers][name] = nil }
+  parser.on("--public-container NAME", "Creates a container anyone can read blobs from.") { |name| options[:containers][name] = "blob" }
+  parser.on("--idle-timeout SECONDS", Float, "Closes connections idle this long, like Azure's load balancer.") { |seconds| options[:idle_timeout] = seconds }
+end.parse!
+
+fake = FakeAzureBlob.start(**options)
+$stdout.sync = true
+
+puts "Fake Azure Blob service"
+puts "  Blob URL:          #{fake.url}"
+puts "  Account name:      #{fake.account_name}"
+puts "  Access key:        #{fake.access_key}"
+puts "  Containers:        #{options[:containers].keys.join(", ")}" if options[:containers].any?
+puts "  IDENTITY_ENDPOINT: #{fake.identity_endpoint}"
+puts "  IDENTITY_HEADER:   #{fake.identity.header}"
+puts "Press Ctrl-C to stop."
+
+begin
+  sleep
+rescue Interrupt
+  fake.stop
+end

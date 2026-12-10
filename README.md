@@ -276,6 +276,14 @@ and setup those Env variables:
 - `AZURE_PRIVATE_CONTAINER`
 - `AZURE_PUBLIC_CONTAINER`
 
+#### Without an Azure account
+
+1. Run `bin/rake test_fake`. It runs the tests against a fake Azure Blob service started in the test process.
+2. Run `bin/rake test_fake_entra` to run them with Entra ID.
+
+The fake can also make Azure fail on demand, for tests of errors and dropped connections.
+See [test/support/fake_azure_blob/README.md](test/support/fake_azure_blob/README.md).
+
 ## License
 
 The gem is available as open source under the terms of the [MIT License](https://opensource.org/licenses/MIT).
