@@ -24,7 +24,7 @@ class ActiveStorage::AzureBlobDirectUploadsControllerTest < ActionDispatch::Inte
     post rails_direct_uploads_url, params: { blob: {
       filename: "hello.txt", byte_size: 6, checksum: checksum, content_type: "text/plain", metadata: metadata, } }
 
-    host = @config[:host] || "https://#{@config[:storage_account_name]}.blob.core.windows.net"
+    host = @config[:storage_blob_host].presence || "https://#{@config[:storage_account_name]}.blob.core.windows.net"
 
     response.parsed_body.tap do |details|
       assert_equal ActiveStorage::Blob.find(details["id"]), ActiveStorage::Blob.find_signed!(details["signed_id"])

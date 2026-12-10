@@ -8,7 +8,7 @@ class TestUserDelegationKey < TestCase
     skip if using_shared_key
     @account_name = ENV["AZURE_ACCOUNT_NAME"]
     @principal_id = ENV["AZURE_PRINCIPAL_ID"]
-    @host = "https://#{account_name}.blob.core.windows.net"
+    @host = ENV["STORAGE_BLOB_HOST"].to_s.empty? ? "https://#{account_name}.blob.core.windows.net" : ENV["STORAGE_BLOB_HOST"]
     @signer = AzureBlob::EntraIdSigner.new(account_name:, principal_id:, host:)
     @delegation_key = AzureBlob::UserDelegationKey.new(account_name:, signer:)
   end
