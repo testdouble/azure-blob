@@ -23,6 +23,12 @@ Minitest::TestTask.create(:test_fake_faults) do
   self.test_globs = [ "test/fake/**/test_*.rb" ]
 end
 
+# Sends the same requests to Azure and to the fake Azure Blob service, and checks that both answer the same.
+# Needs a storage account, see test/fidelity/test_helper.rb.
+Minitest::TestTask.create(:test_fake_fidelity) do
+  self.test_globs = [ "test/fidelity/**/test_*.rb" ]
+end
+
 task default: %i[test]
 
 task :test do
